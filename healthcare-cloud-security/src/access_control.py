@@ -1,16 +1,17 @@
 
 """
 Healthcare Cloud Access Control
-Step 3: Trusted test-user lookup, RBAC and ownership checks.
+RBAC with optional XML-backed test catalogues.
 
 Learning prototype only.
-Uses synthetic test data and does not provide real authentication.
+Uses synthetic/example data and does not provide real authentication.
 """
 
 try:
     from src.healthcare_data import TEST_USERS, SYNTHETIC_RECORDS
 except ImportError:
     from healthcare_data import TEST_USERS, SYNTHETIC_RECORDS
+
 
 # Role-Based Access Control (RBAC) rules.
 ROLE_PERMISSIONS = {
@@ -21,11 +22,15 @@ ROLE_PERMISSIONS = {
 }
 
 
-def get_trusted_user(user_id: str):
+def get_trusted_user(user_id: str, user_store=None):
     """
     Return a registered test user's details.
     Unknown or invalid user IDs return None.
     """
+
+    if user_store is None:
+        user_store = TEST_USERS
+
     if not isinstance(user_id, str):
         return None
 
@@ -34,21 +39,35 @@ def get_trusted_user(user_id: str):
     if not user_id:
         return None
 
-    # The role comes from the registry, not from the request.
-    return TEST_USERS.get(user_id)
+    return user_store.get(user_id)
 
 
-def check_access(user_id: str, action: str, record_id: str) -> bool:
+def check_access(
+    user_id: str,
+    action: str,
+    record_id: str,
+    user_store=None,
+    record_store=None,
+) -> bool:
     """
     Check whether a registered test user may perform an action
-    on a synthetic healthcare record.
+    on a healthcare record.
 
-    Returns True if access is allowed, otherwise False.
+    Original synthetic catalogues remain the defaults.
+    Optional catalogues support XML-backed testing.
     """
 
-    # 1. Reject invalid input.
-    if not all(isinstance(value, str) for value in
-               (user_id, action, record_id)):
+    if user_store is None:
+        user_store = TEST_USERS
+
+    if record_store is None:
+        record_store = SYNTHETIC_RECORDS
+
+    # 1. Validate input.
+    if not all(
+        isinstance(value, str)
+        for value in (user_id, action, record_id)
+    ):
         return False
 
     user_id = user_id.strip()
@@ -58,33 +77,39 @@ def check_access(user_id: str, action: str, record_id: str) -> bool:
     if not user_id or not action or not record_id:
         return False
 
-    # 2. Look up the registered user.
-    user = get_trusted_user(user_id)
+    # 2. Find registered user.
+    user = get_trusted_user(user_id, user_store)
 
     if user is None:
         return False
 
-    role = user["role"]
+    role = user.get("role")
 
-    # 3. Check whether the record exists.
-    record = SYNTHETIC_RECORDS.get(record_id)
+    # 3. Find requested record.
+    record = record_store.get(record_id)
 
     if record is None:
         return False
 
-    # 4. Check RBAC permissions.
+    # 4. Check role permissions.
     allowed_actions = ROLE_PERMISSIONS.get(role, set())
 
     if action not in allowed_actions:
         return False
 
-    # 5. Enforce ownership for patient accounts.
+    # 5. Check patient ownership.
     if role == "patient":
         if action != "read":
             return False
 
-        if user["patient_id"] != record["owner_patient_id"]:
+        patient_id = user.get("patient_id")
+
+        record_patient_id = record.get(
+            "owner_patient_id",
+            record.get("patient_id")
+        )
+
+        if patient_id != record_patient_id:
             return False
 
-    # All applicable checks passed.
     return True
