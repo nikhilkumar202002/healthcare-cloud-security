@@ -5,7 +5,7 @@
 **Student Author:** Sreelakshmi  
 **Development Environment:** macOS (Darwin), Python 3.15.2, Visual Studio Code, pytest 9.2.0  
 **Project Location:** `~/Desktop/Sreelakshmi/Project/healthcare-cloud-security`  
-**Current Status:** All three access-control models (RBAC, ABAC, ReBAC) implemented; 59 automated pytest tests passing; comparative evaluation and benchmarking completed. (AWS cloud integration planned for next phase).  
+**Current Status:** RBAC, ABAC and ReBAC implementations completed and tested locally; FHIR XML loading and access-control integration tested; 86 automated pytest tests passing; comparative evaluation and five-run benchmarking completed. AWS cloud integration remains planned future work.
 
 ---
 
@@ -28,38 +28,40 @@ This research project designs, implements, tests, and evaluates three principal 
 ---
 
 ## 2. Project Directory Structure
-
-```text
 healthcare-cloud-security/
-│
-├── .venv/                              # Local Python virtual environment (Python 3.15.2)
-│
-├── src/                                # Core access control implementations
-│   ├── healthcare_data.py              # Synthetic users and record ownership metadata
-│   ├── access_control.py               # RBAC engine & patient ownership checks
-│   ├── abac.py                         # ABAC engine (User/Resource/Action/Environment)
-│   ├── rebac.py                        # ReBAC engine (Clinical assignments & Care teams)
-│   └── main.py                         # Environment verification and quick demo script
-│
-├── tests/                              # Automated pytest unit test suites (59 passing tests)
-│   ├── test_access_control.py          # 19 tests: RBAC permissions, user lookup, BOLA defense
-│   ├── test_abac.py                    # 20 tests: ABAC multi-attribute policies & fail-closed logic
-│   └── test_rebac.py                   # 20 tests: ReBAC assignments, care teams, & ownership
-│
-├── evaluation/                         # Step 4: Empirical comparative evaluation
-│   ├── compare_models.py               # Automated benchmark script (10,000 iterations per scenario)
-│   ├── evaluation_results.csv          # Actual measured latency and scenario decision data
-│   ├── evaluation_results.md           # Academic evaluation report (Security, Performance, etc.)
-│   └── README.md                       # Execution guide for the evaluation suite
-│
-├── docs/                               # Project technical documentation
-│   └── PROJECT_DOCUMENTATION.md        # This master documentation document
-│
-├── data/                               # Directory reserved for cloud record payloads
-└── results/                            # Directory reserved for evaluation graphs and exports
-```
-
----
+├── src/
+│   ├── access_control.py
+│   ├── abac.py
+│   ├── rebac.py
+│   ├── healthcare_data.py
+│   ├── main.py
+│   ├── xml_data_loader.py
+│   ├── xml_access_data.py
+│   ├── inspect_xml.py
+│   └── check_xml_links.py
+├── data/
+│   └── xml/
+│       ├── patients.xml
+│       ├── observations.xml
+│       ├── encounters.xml
+│       └── conditions.xml
+├── tests/
+│   ├── test_access_control.py
+│   ├── test_abac.py
+│   ├── test_rebac.py
+│   ├── test_xml_integration.py
+│   └── test_xml_access_control.py
+├── evaluation/
+│   ├── compare_models.py
+│   ├── evaluation_results.csv
+│   ├── evaluation_results.md
+│   ├── benchmark_runs.txt
+│   └── README.md
+├── docs/
+│   └── PROJECT_DOCUMENTATION.md
+└── results/
+    ├── screenshots/
+    └── final_evidence/
 
 ## 3. Environment Setup & Command Reference
 
@@ -285,7 +287,7 @@ Defines the authoritative synthetic test registry:
 
 ---
 
-## 7. Testing & Verification Matrix (59 Passing Tests)
+## 7. Testing & Verification Matrix (86 Passing Tests)
 
 The test suite consists of **59 automated tests** passing in `0.02s`:
 
@@ -294,8 +296,9 @@ The test suite consists of **59 automated tests** passing in `0.02s`:
 | [`test_access_control.py`](file:///Users/nikhilkumars/Desktop/Sreelakshmi/Project/healthcare-cloud-security/tests/test_access_control.py) | **19** | Trusted-user registry lookup, unknown user rejection, role permission boundaries, patient ownership verification (BOLA defense), None/whitespace/empty input handling, case-insensitive action normalization. |
 | [`test_abac.py`](file:///Users/nikhilkumars/Desktop/Sreelakshmi/Project/healthcare-cloud-security/tests/test_abac.py) | **20** | Authorised doctor read/update, unassigned doctor denied, wrong department denied, patient own-record vs cross-patient access, clearance vs sensitivity enforcement, access before 08:00 and after 18:00 denied, exact boundary times (08:00/18:00), nurse update denied, admin audit purpose requirement, fail-closed missing attribute handling. |
 | [`test_rebac.py`](file:///Users/nikhilkumars/Desktop/Sreelakshmi/Project/healthcare-cloud-security/tests/test_rebac.py) | **20** | Assigned doctor read/update, unassigned doctor read/update denied, care-team nurse read allowed, care-team nurse update denied, unassigned nurse denied, patient ownership checks, unknown doctor/patient denied, missing patient relationship denied, None/invalid input fail-closed checks, target resolution. |
-| **Total** | **59** | **All 59 Passed (100% Success Rate)** |
-
+test_xml_access_control.py	19	RBAC, ABAC and ReBAC access-control tests using XML-linked healthcare records; patient, doctor and nurse permissions; unauthorised actions; unassigned doctor and unknown-user denial.
+test_xml_integration.py	8	FHIR XML loading, resource identifiers, patient references and Observation–Encounter reference validation.
+| Total | 86 | All 86 Passed (100% Success Rate) |
 ---
 
 ## 8. Empirical Comparative Evaluation & Benchmarks
