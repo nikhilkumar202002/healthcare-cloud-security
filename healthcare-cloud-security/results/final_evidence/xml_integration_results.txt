@@ -1,0 +1,16 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0 -- /Users/nikhilkumars/Desktop/Sreelakshmi/Project/healthcare-cloud-security/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/nikhilkumars/Desktop/Sreelakshmi/Project/healthcare-cloud-security
+collecting ... collected 8 items
+
+tests/test_xml_integration.py::test_patient_xml_loaded PASSED            [ 12%]
+tests/test_xml_integration.py::test_observation_xml_loaded PASSED        [ 25%]
+tests/test_xml_integration.py::test_encounter_xml_loaded PASSED          [ 37%]
+tests/test_xml_integration.py::test_condition_xml_loaded PASSED          [ 50%]
+tests/test_xml_integration.py::test_observation_patient_reference PASSED [ 62%]
+tests/test_xml_integration.py::test_encounter_patient_reference PASSED   [ 75%]
+tests/test_xml_integration.py::test_condition_patient_reference PASSED   [ 87%]
+tests/test_xml_integration.py::test_observation_encounter_reference PASSED [100%]
+
+============================== 8 passed in 0.01s ===============================
