@@ -3,146 +3,203 @@
 **MSc Cyber Security Project**  
 **Author:** Sreelakshmi  
 **Project Title:** Access Controls for Cloud Data: Implementation & Analysis  
-**Repository Location:** `~/Desktop/Sreelakshmi/Project/healthcare-cloud-security`  
-**Development Environment:** macOS, Python 3.15.2, Visual Studio Code, pytest 9.2.0  
+**Development Environment:** macOS, Python 3.15.2, Visual Studio Code, pytest 9.2.0
 
 ---
 
 ## 1. Project Overview
 
-Cloud-hosted healthcare architectures store sensitive electronic Protected Health Information (ePHI) governed by stringent regulations such as HIPAA and GDPR. This project implements, evaluates, and empirically compares the three primary authorization paradigms to determine their suitability for healthcare cloud data protection:
+This project investigates access-control mechanisms for protecting sensitive healthcare data in a cloud environment. It implements and compares three access-control models:
 
-1. **Role-Based Access Control (RBAC):** Coarse-grained access decisions based on static user roles and permissions.
-2. **Attribute-Based Access Control (ABAC):** Multi-dimensional access decisions based on user attributes, resource sensitivity, environmental access hours (08:00–18:00), and purpose of access (`treatment` vs `audit`).
-3. **Relationship-Based Access Control (ReBAC):** Graph-based access decisions enforcing explicit clinical relationships (doctor assignments and care-team memberships).
+1. **Role-Based Access Control (RBAC):** Controls access using user roles and assigned permissions.
+2. **Attribute-Based Access Control (ABAC):** Makes access decisions using user, resource, action and environmental attributes.
+3. **Relationship-Based Access Control (ReBAC):** Controls access using relationships between healthcare professionals and patients.
 
-The implementation uses **synthetic healthcare records** and **fail-closed security logic** (deny-by-default).
+The project uses a local Python prototype and synthetic healthcare test data. It also includes XML-based healthcare resource integration for testing access-control decisions.
 
----
+The current implementation is a local prototype. AWS S3 storage and cloud integration remain proposed future work.
 
 ## 2. Quick Start Guide
 
-### 2.1 Activate Virtual Environment
-Open your terminal in the project directory:
+### 2.1 Activate the Virtual Environment
+
 ```bash
-cd ~/Desktop/Sreelakshmi/Project/healthcare-cloud-security
 source .venv/bin/activate
 ```
-*(Your prompt will show `(.venv)`, confirming the virtual environment is active).*
 
-### 2.2 Run All Automated Tests (59 Tests)
+### 2.2 Run All Automated Tests
+
 ```bash
-pytest -v
+python -m pytest -v
 ```
-All **59 tests** (19 RBAC + 20 ABAC + 20 ReBAC) will execute and pass in approximately 0.02 seconds.
+
+**Latest verified result: 86 tests passed.**
 
 ### 2.3 Run Individual Test Suites
+
 ```bash
-# Run only RBAC tests (19 tests)
-pytest tests/test_access_control.py -v
-
-# Run only ABAC tests (20 tests)
-pytest tests/test_abac.py -v
-
-# Run only ReBAC tests (20 tests)
-pytest tests/test_rebac.py -v
+python -m pytest tests/test_access_control.py -v
+python -m pytest tests/test_abac.py -v
+python -m pytest tests/test_rebac.py -v
+python -m pytest tests/test_xml_integration.py -v
+python -m pytest tests/test_xml_access_control.py -v
 ```
 
-### 2.4 Run the Comparative Evaluation Benchmark
+### 2.4 Run the Comparative Evaluation
+
 ```bash
 python evaluation/compare_models.py
 ```
-This executes 8 realistic healthcare scenarios across all three models, measures execution latency using `time.perf_counter()` over 10,000 iterations, displays a formatted comparison table, and exports the data to `evaluation/evaluation_results.csv`.
 
----
+The evaluation program tests eight healthcare access scenarios, measures execution latency and exports results to a CSV file.
 
 ## 3. Project Directory Structure
 
 ```text
 healthcare-cloud-security/
 │
-├── .venv/                      # Local Python virtual environment
+├── data/
+│   └── xml/
+│       ├── patients.xml
+│       ├── observations.xml
+│       ├── encounters.xml
+│       └── conditions.xml
 │
-├── src/                        # Source implementation modules
-│   ├── healthcare_data.py      # Synthetic test users and record ownership metadata
-│   ├── access_control.py       # RBAC implementation & patient ownership checks
-│   ├── abac.py                 # ABAC implementation (Attributes, Clearance, Hours, Purpose)
-│   ├── rebac.py                # ReBAC implementation (Doctor assignments & Care teams)
-│   └── main.py                 # Quick demonstration script
+├── src/
+│   ├── __init__.py
+│   ├── access_control.py
+│   ├── healthcare_data.py
+│   ├── abac.py
+│   ├── rebac.py
+│   ├── main.py
+│   ├── inspect_xml.py
+│   ├── check_xml_links.py
+│   ├── xml_data_loader.py
+│   └── xml_access_data.py
 │
-├── tests/                      # Automated unit test suites (59 passing tests)
-│   ├── test_access_control.py  # 19 tests for RBAC, user lookup, and BOLA prevention
-│   ├── test_abac.py            # 20 tests for ABAC multi-attribute rules and fail-closed logic
-│   └── test_rebac.py           # 20 tests for ReBAC clinical relationship and ownership checks
+├── tests/
+│   ├── test_access_control.py
+│   ├── test_abac.py
+│   ├── test_rebac.py
+│   ├── test_xml_integration.py
+│   └── test_xml_access_control.py
 │
-├── evaluation/                 # Comparative evaluation suite
-│   ├── compare_models.py       # Benchmark script (latency, scenarios, CSV export)
-│   ├── evaluation_results.csv  # Empirical benchmark results
-│   ├── evaluation_results.md   # Comprehensive academic comparative evaluation report
-│   └── README.md               # Evaluation instructions
+├── evaluation/
+│   ├── compare_models.py
+│   ├── evaluation_results.csv
+│   ├── evaluation_results.md
+│   ├── benchmark_runs.txt
+│   └── README.md
 │
-└── docs/                       # Project documentation
-    └── PROJECT_DOCUMENTATION.md # Complete project technical documentation and MSc specification
+├── results/
+│   ├── screenshots/
+│   └── final_evidence/
+│       ├── benchmark_runs.txt
+│       ├── evaluation_results.csv
+│       └── pytest_results.txt
+│
+├── docs/
+│   └── PROJECT_DOCUMENTATION.md
+│
+└── README.md
 ```
 
----
+## 4. Access-Control Model Comparison
 
-## 4. Summary of Access Control Models
+| Feature | RBAC | ABAC | ReBAC |
+|---|---|---|---|
+| Decision basis | User role and permissions | User, resource and environment attributes | Clinical relationships |
+| Doctor access | Role-based permission | Department, assignment and clearance checks | Explicit doctor-patient assignment |
+| Nurse access | Read permission | Attribute and assignment checks | Care-team relationship |
+| Patient access | Own-record restriction | Ownership and attribute checks | Own-record relationship |
+| Environmental checks | No | Yes | No |
+| Data sensitivity | No | Yes | No |
 
-| Feature | RBAC (`access_control.py`) | ABAC (`abac.py`) | ReBAC (`rebac.py`) |
-| :--- | :--- | :--- | :--- |
-| **Decision Basis** | Role (`doctor`, `nurse`, `patient`, `admin`) + basic patient ownership. | Multi-dimensional: User + Resource + Action + Environment. | Graph/relationship edges: direct assignments and care-team memberships. |
-| **Clinical Scoping** | Coarse: Any doctor can read any record in the hospital. | Fine-grained: Doctor must match department, assigned patient, and clearance. | Targeted: Only assigned doctors and care-team nurses can access records. |
-| **Environmental Context** | Ignored. | Dynamic: Time-of-day (08:00–18:00) and Purpose (`treatment` vs `audit`). | Evaluates relationship edges. |
-| **Data Sensitivity** | Not supported (uniform access). | Enforces Clearance $\ge$ Sensitivity (Public=1 to Restricted=4). | Not supported (focuses on relationships). |
-| **BOLA / IDOR Defense** | Patient-only ownership checks. | Enforces patient ID, department, and assignment matching. | Enforces explicit relationship edges. |
+## 5. Automated Testing Results
 
----
+The latest full test execution completed successfully.
 
-## 5. Empirical Benchmark Results
+| Test suite | Passed |
+|---|---:|
+| RBAC | 19 |
+| ABAC | 20 |
+| ReBAC | 20 |
+| XML integration | 8 |
+| XML access control | 19 |
+| **Total** | **86** |
 
-Tested on macOS with 10,000 iterations per scenario using `time.perf_counter()` after 500 warm-up cycles:
+All 86 tests passed in the latest recorded run.
 
-```text
-==================================================
-AVERAGE EXECUTION LATENCY (PER DECISION)
-==================================================
-  RBAC  : 0.345 μs  (0.00035 ms)
-  ReBAC : 0.379 μs  (0.00038 ms)
-  ABAC  : 1.015 μs  (0.00102 ms)
-==================================================
-```
+## 6. Comparative Evaluation
 
-### Key Security Finding:
-In **Scenario 2** (*Unassigned doctor attempts to access a patient's record*):
-- **RBAC ALLOWS access:** Traditional RBAC suffers from coarse granularity—the role permission `doctor -> read` permits access to all hospital records.
-- **ABAC DENIES access:** ABAC enforces department and assignment list checks.
-- **ReBAC DENIES access:** ReBAC detects that no clinical relationship edge exists between the doctor and the patient.
+The evaluation program examines eight healthcare access scenarios.
 
----
+The five-run average execution latency measurements were:
 
-## 6. Security Principles Applied
+| Model | Average latency |
+|---|---:|
+| RBAC | 0.3196 μs |
+| ABAC | 0.9900 μs |
+| ReBAC | 0.3758 μs |
 
-- **Fail-Closed Security (Default-Deny):** All functions return `False` if any attribute, relationship, or input is missing, unrecognized, or invalid.
-- **Principle of Least Privilege:** Users only receive access necessary for their defined operational role or care-team relationship (e.g., nurses cannot update clinical records).
-- **Synthetic Data Safety:** Uses synthetic test identities and records only. No real patient data is ever processed or stored.
+These measurements represent local Python in-memory execution, not cloud response times.
 
----
+The evaluation also highlights limitations in role-only access decisions. For example, the current RBAC implementation allows a doctor-role user to read an unassigned patient's record. ABAC and ReBAC deny this scenario through their additional attribute and relationship checks.
 
-## 7. Next Stage: Cloud Integration Roadmap
+The evaluation results are specific to the defined test scenarios and policies.
 
-- [x] **Step 1:** Environment setup and synthetic data model (`healthcare_data.py`).
-- [x] **Step 2:** RBAC implementation and unit testing (19 passing tests).
-- [x] **Step 3:** ABAC and ReBAC implementation (40 passing tests; 59 total).
-- [x] **Step 4:** Comparative evaluation and performance benchmarking (`compare_models.py`).
-- [ ] **Step 5 (Upcoming):** AWS S3 private storage bucket design and healthcare record ingestion.
-- [ ] **Step 6 (Upcoming):** AWS IAM policy design and Python `boto3` cloud integration.
-- [ ] **Step 7 (Final):** Final dissertation write-up and comparative cloud security analysis.
+## 7. XML Integration
 
----
+Four healthcare XML files are stored in `data/xml/`.
 
-## 8. Documentation References
+The XML integration module extracts resource identifiers and references and checks patient-reference consistency.
 
-- **Full Project Specification:** [`docs/PROJECT_DOCUMENTATION.md`](file:///Users/nikhilkumars/Desktop/Sreelakshmi/Project/healthcare-cloud-security/docs/PROJECT_DOCUMENTATION.md)
-- **Evaluation Report:** [`evaluation/evaluation_results.md`](file:///Users/nikhilkumars/Desktop/Sreelakshmi/Project/healthcare-cloud-security/evaluation/evaluation_results.md)
-- **Evaluation Guide:** [`evaluation/README.md`](file:///Users/nikhilkumars/Desktop/Sreelakshmi/Project/healthcare-cloud-security/evaluation/README.md)
+XML access-control testing uses additional synthetic user, department, clearance and sensitivity attributes. These policy attributes are test assumptions and should not be interpreted as values extracted directly from the XML resources.
+
+## 8. Security Principles
+
+- **Default deny:** Invalid or unrecognised access requests are denied.
+- **Least privilege:** Users receive permissions appropriate to their roles and relationships.
+- **Patient ownership:** Patient access is restricted to the relevant patient's records.
+- **Synthetic data:** The prototype uses synthetic test identities and records, not real patient data.
+
+## 9. Current Project Status and Future Work
+
+### Completed and tested
+
+- Local Python development environment.
+- RBAC implementation and testing.
+- ABAC implementation and testing.
+- ReBAC implementation and testing.
+- XML resource loading and reference validation.
+- XML-based access-control testing.
+- Comparative evaluation of eight scenarios.
+- Five repeated benchmark runs.
+- 86 passing automated tests.
+- Saved evaluation and test evidence.
+
+### Proposed future work
+
+- Design a private AWS S3 storage architecture.
+- Develop AWS IAM access policies.
+- Explore Python `boto3` integration.
+- Test access-control decisions with cloud-hosted healthcare records.
+- Evaluate the security and performance implications of cloud deployment.
+
+**Note:** AWS S3 and IAM integration have not yet been implemented or tested.
+
+## 10. Evidence Files
+
+The following evidence is saved in `results/final_evidence/`:
+
+- `pytest_results.txt` – full automated test output.
+- `evaluation_results.csv` – comparative evaluation results.
+- `benchmark_runs.txt` – five repeated benchmark runs.
+
+Screenshots can be added to `results/screenshots/`.
+
+## 11. Documentation
+
+- `docs/PROJECT_DOCUMENTATION.md` – project technical documentation.
+- `evaluation/evaluation_results.md` – comparative evaluation report.
+- `evaluation/README.md` – evaluation instructions.

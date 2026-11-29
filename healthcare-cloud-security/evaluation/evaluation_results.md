@@ -81,32 +81,41 @@ The empirical results generated from running the evaluation suite (`compare_mode
 ## 6. Performance Comparison
 
 ### Average Policy Evaluation Latency (per decision)
-- **RBAC:** **0.345 $\mu\text{s}$** ($0.00035\text{ ms}$)
-- **ReBAC:** **0.379 $\mu\text{s}$** ($0.00038\text{ ms}$)
-- **ABAC:** **1.015 $\mu\text{s}$** ($0.00102\text{ ms}$)
+
+The following values represent the mean latency across five benchmark runs:
+
+- **RBAC:** 0.3196 μs
+- **ABAC:** 0.9900 μs
+- **ReBAC:** 0.3758 μs
 
 ### Analysis of Latency
-1. **RBAC is the fastest:** Because RBAC relies solely on an internal dictionary and set lookup (`action in ROLE_PERMISSIONS[role]`), its execution overhead is minimal.
-2. **ReBAC exhibits near-RBAC speed:** In-memory graph checks (`doctor_id in relationships[patient_id]["doctor_ids"]`) require only hash table key lookups, incurring just **0.034 $\mu\text{s}$** of additional overhead compared to RBAC.
-3. **ABAC exhibits higher overhead (~2.9x slower than RBAC):** ABAC evaluates multiple logical predicates: parsing time strings, normalizing numeric clearance levels, verifying department string equality, checking list membership, and validating purpose keywords. 
-4. **Cloud Contextualization:** In a local Python environment, all three models execute in approximately 1 microsecond. When deployed to a cloud environment (e.g., AWS S3 and DynamoDB), policy evaluation latency is dwarfed by network round-trip time (5–50 ms). However, in high-throughput cloud API gateways handling tens of thousands of requests per second, microsecond differences accumulate.
 
----
+1. **RBAC has the lowest measured latency:** The implementation uses role-permission lookups to determine whether a user can perform a requested action. This results in relatively low execution overhead.
 
+2. **ReBAC has slightly higher latency than RBAC:** The average difference between ReBAC and RBAC is 0.0562 μs. ReBAC checks whether the required relationship exists between a user and a patient. Its relationship membership checks use Python lists.
+
+3. **ABAC has the highest measured latency:** Its average latency is approximately 3.1 times that of RBAC. This implementation evaluates several conditions, including user clearance, record sensitivity, department, patient assignment, access time and purpose.
+
+4. **Local and cloud performance:** These measurements were collected using local Python implementations with in-memory synthetic data. They do not represent AWS or other cloud deployment performance. Actual cloud performance would also depend on network communication, storage access, authentication and infrastructure configuration.
 ## 7. Security Comparison
 
 | Security Dimension | RBAC | ABAC | ReBAC |
 |:---|:---|:---|:---|
-| **Granularity** | Coarse-grained (Role-wide). | Highly fine-grained (Multi-attribute). | Relation-specific (Entity-to-entity). |
-| **BOLA / IDOR Prevention** | Weak for staff; effective for patients only if custom ownership checks exist. | Strong (Checks department, patient ID, and assignments). | Strong (Enforces explicit relationship edges). |
-| **Contextual Awareness** | None (Static role evaluation). | High (Evaluates access time and declared purpose). | Low to None (Evaluates relationship existence). |
-| **Data Classification** | None (Treats all records identically). | Strong (Enforces clearance $\ge$ sensitivity). | None (Focuses on graph connectivity). |
-| **Least Privilege Enforcement** | Limited (Doctor can read any patient's record in the hospital). | High (Access restricted to assigned records, matching department, and shift hours). | High (Access restricted strictly to assigned care-team patients). |
+| **Granularity** | Role-based permissions with patient ownership checks. | Fine-grained decisions based on multiple attributes. | Access based on relationships between users and patients. |
+| **BOLA / IDOR Protection** | Patient ownership is checked, but doctor assignment is not enforced. | Checks patient assignment and other relevant attributes. | Checks whether an authorised relationship exists. |
+| **Contextual Awareness** | Does not evaluate access time or declared purpose. | Evaluates access time and purpose. | Focuses on relationship membership rather than environmental context. |
+| **Data Classification** | Does not evaluate record sensitivity or user clearance. | Compares user clearance with record sensitivity. | Does not evaluate clearance levels. |
+| **Least Privilege Enforcement** | Limited for doctors because the read permission is not restricted to assigned patients. | Restricts access using department, assignment, clearance and other policy conditions. | Restricts access using explicit care-team relationships. |
 
-### Key Security Finding (Scenario 2):
-In traditional RBAC, `doctor_001` is granted read access to `record_002` (belonging to unassigned `patient_002`) because the role permission `doctor -> read` is global. This demonstrates the primary vulnerability of coarse-grained RBAC in healthcare: it cannot distinguish between *a patient under my care* and *any patient in the hospital*. Both **ABAC** and **ReBAC** successfully resolve this vulnerability.
+### Key Security Finding (Scenario 2)
 
----
+In Scenario 2, the RBAC implementation allowed `doctor_001` to read `record_002`, even though the doctor was not assigned to the patient associated with that record. This occurred because the doctor's role includes the general `read` permission, while the implementation does not check doctor-patient assignment.
+
+The RBAC implementation does, however, enforce patient ownership checks. For example, a patient cannot access another patient's record through the tested RBAC policy.
+
+ABAC denied the unassigned doctor's request because the patient assignment condition was not satisfied. ReBAC also denied the request because no relationship existed between the doctor and the patient.
+
+These results demonstrate that, under the policies implemented and scenarios tested, ABAC and ReBAC provide more granular doctor-patient access control than the current RBAC implementation.
 
 ## 8. Flexibility Comparison
 
