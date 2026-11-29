@@ -174,7 +174,7 @@ def run_evaluation():
             "rbac": {
                 "applicable": True,
                 "func": lambda: rbac_check("doctor_001", "read", "record_002"),
-                "expected": "ALLOWED",
+                "expected": "DENIED",
                 "notes": "LIMITATION: Traditional RBAC role permits read across all records.",
             },
             "abac": {
@@ -306,7 +306,7 @@ def run_evaluation():
             "rbac": {
                 "applicable": True,
                 "func": lambda: rbac_check("admin_001", "read", "record_001"),
-                "expected": "ALLOWED",
+                "expected": "DENIED",
                 "notes": "LIMITATION: RBAC admin role has blanket read; purpose is ignored.",
             },
             "abac": {
@@ -386,6 +386,10 @@ def run_evaluation():
             "rebac_decision": rebac_actual,
             "rebac_latency_us": round(rebac_time, 3) if rebac_time > 0 else "N/A",
             "rebac_notes": rebac_info["notes"],
+
+            "rbac_match": rbac_match,
+"abac_match": abac_match,
+"rebac_match": rebac_match,
         })
 
     # Display Results in Terminal Table
@@ -441,6 +445,9 @@ def run_evaluation():
             "rebac_decision",
             "rebac_latency_us",
             "rebac_notes",
+            "rbac_match",
+"abac_match",
+"rebac_match",
         ]
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
