@@ -1,0 +1,160 @@
+========== BENCHMARK RUN 1 ==========
+================================================================================
+MSc Cyber Security: Access Controls for Cloud Data - Comparative Evaluation
+Comparing: RBAC (Role-Based), ABAC (Attribute-Based), ReBAC (Relationship-Based)
+Timing Benchmarks: 10,000 iterations (with 500 warm-up cycles)
+================================================================================
+
+Executing Scenarios and Measuring Real Latency...
+
+---------------------------------------------------------------------------------------------------------
+ID   | Scenario Description             | RBAC     Latency    | ABAC     Latency    | ReBAC    Latency   
+---------------------------------------------------------------------------------------------------------
+1    | Assigned doctor reads patient re | ALLOWED  0.304 μs   | ALLOWED  1.223 μs   | ALLOWED  0.477 μs  
+2    | Unassigned doctor attempts acces | ALLOWED  0.303 μs   | DENIED   1.198 μs   | DENIED   0.418 μs  
+3    | Assigned nurse reads patient rec | ALLOWED  0.311 μs   | ALLOWED  1.194 μs   | ALLOWED  0.451 μs  
+4    | Nurse attempts to update patient | DENIED   0.307 μs   | DENIED   0.871 μs   | DENIED   0.295 μs  
+5    | Patient reads own healthcare rec | ALLOWED  0.336 μs   | ALLOWED  0.958 μs   | ALLOWED  0.356 μs  
+6    | Patient attempts cross-patient a | DENIED   0.351 μs   | DENIED   0.941 μs   | DENIED   0.343 μs  
+7    | User has insufficient security c | N/A      N/A        | DENIED   0.682 μs   | N/A      N/A       
+8    | Administrator access without aud | ALLOWED  0.301 μs   | DENIED   0.867 μs   | DENIED   0.291 μs  
+---------------------------------------------------------------------------------------------------------
+
+==================================================
+AVERAGE EXECUTION LATENCY (PER DECISION)
+==================================================
+  RBAC  : 0.316 μs  (0.00032 ms)
+  ABAC  : 0.992 μs  (0.00099 ms)
+  ReBAC : 0.376 μs  (0.00038 ms)
+==================================================
+
+[SUCCESS] Empirical evaluation results successfully exported to:
+  -> /Users/nikhilkumars/Desktop/Sreelakshmi/Project/healthcare-cloud-security/evaluation/evaluation_results.csv
+========== BENCHMARK RUN 2 ==========
+================================================================================
+MSc Cyber Security: Access Controls for Cloud Data - Comparative Evaluation
+Comparing: RBAC (Role-Based), ABAC (Attribute-Based), ReBAC (Relationship-Based)
+Timing Benchmarks: 10,000 iterations (with 500 warm-up cycles)
+================================================================================
+
+Executing Scenarios and Measuring Real Latency...
+
+---------------------------------------------------------------------------------------------------------
+ID   | Scenario Description             | RBAC     Latency    | ABAC     Latency    | ReBAC    Latency   
+---------------------------------------------------------------------------------------------------------
+1    | Assigned doctor reads patient re | ALLOWED  0.309 μs   | ALLOWED  1.2 μs     | ALLOWED  0.456 μs  
+2    | Unassigned doctor attempts acces | ALLOWED  0.311 μs   | DENIED   1.191 μs   | DENIED   0.425 μs  
+3    | Assigned nurse reads patient rec | ALLOWED  0.314 μs   | ALLOWED  1.165 μs   | ALLOWED  0.456 μs  
+4    | Nurse attempts to update patient | DENIED   0.304 μs   | DENIED   0.849 μs   | DENIED   0.293 μs  
+5    | Patient reads own healthcare rec | ALLOWED  0.353 μs   | ALLOWED  0.936 μs   | ALLOWED  0.347 μs  
+6    | Patient attempts cross-patient a | DENIED   0.349 μs   | DENIED   0.942 μs   | DENIED   0.351 μs  
+7    | User has insufficient security c | N/A      N/A        | DENIED   0.671 μs   | N/A      N/A       
+8    | Administrator access without aud | ALLOWED  0.304 μs   | DENIED   0.863 μs   | DENIED   0.29 μs   
+---------------------------------------------------------------------------------------------------------
+
+==================================================
+AVERAGE EXECUTION LATENCY (PER DECISION)
+==================================================
+  RBAC  : 0.320 μs  (0.00032 ms)
+  ABAC  : 0.977 μs  (0.00098 ms)
+  ReBAC : 0.374 μs  (0.00037 ms)
+==================================================
+
+[SUCCESS] Empirical evaluation results successfully exported to:
+  -> /Users/nikhilkumars/Desktop/Sreelakshmi/Project/healthcare-cloud-security/evaluation/evaluation_results.csv
+========== BENCHMARK RUN 3 ==========
+================================================================================
+MSc Cyber Security: Access Controls for Cloud Data - Comparative Evaluation
+Comparing: RBAC (Role-Based), ABAC (Attribute-Based), ReBAC (Relationship-Based)
+Timing Benchmarks: 10,000 iterations (with 500 warm-up cycles)
+================================================================================
+
+Executing Scenarios and Measuring Real Latency...
+
+---------------------------------------------------------------------------------------------------------
+ID   | Scenario Description             | RBAC     Latency    | ABAC     Latency    | ReBAC    Latency   
+---------------------------------------------------------------------------------------------------------
+1    | Assigned doctor reads patient re | ALLOWED  0.31 μs    | ALLOWED  1.208 μs   | ALLOWED  0.464 μs  
+2    | Unassigned doctor attempts acces | ALLOWED  0.312 μs   | DENIED   1.204 μs   | DENIED   0.419 μs  
+3    | Assigned nurse reads patient rec | ALLOWED  0.306 μs   | ALLOWED  1.189 μs   | ALLOWED  0.456 μs  
+4    | Nurse attempts to update patient | DENIED   0.309 μs   | DENIED   0.852 μs   | DENIED   0.288 μs  
+5    | Patient reads own healthcare rec | ALLOWED  0.343 μs   | ALLOWED  0.959 μs   | ALLOWED  0.351 μs  
+6    | Patient attempts cross-patient a | DENIED   0.345 μs   | DENIED   0.946 μs   | DENIED   0.349 μs  
+7    | User has insufficient security c | N/A      N/A        | DENIED   0.676 μs   | N/A      N/A       
+8    | Administrator access without aud | ALLOWED  0.309 μs   | DENIED   0.871 μs   | DENIED   0.29 μs   
+---------------------------------------------------------------------------------------------------------
+
+==================================================
+AVERAGE EXECUTION LATENCY (PER DECISION)
+==================================================
+  RBAC  : 0.319 μs  (0.00032 ms)
+  ABAC  : 0.988 μs  (0.00099 ms)
+  ReBAC : 0.374 μs  (0.00037 ms)
+==================================================
+
+[SUCCESS] Empirical evaluation results successfully exported to:
+  -> /Users/nikhilkumars/Desktop/Sreelakshmi/Project/healthcare-cloud-security/evaluation/evaluation_results.csv
+========== BENCHMARK RUN 4 ==========
+================================================================================
+MSc Cyber Security: Access Controls for Cloud Data - Comparative Evaluation
+Comparing: RBAC (Role-Based), ABAC (Attribute-Based), ReBAC (Relationship-Based)
+Timing Benchmarks: 10,000 iterations (with 500 warm-up cycles)
+================================================================================
+
+Executing Scenarios and Measuring Real Latency...
+
+---------------------------------------------------------------------------------------------------------
+ID   | Scenario Description             | RBAC     Latency    | ABAC     Latency    | ReBAC    Latency   
+---------------------------------------------------------------------------------------------------------
+1    | Assigned doctor reads patient re | ALLOWED  0.309 μs   | ALLOWED  1.195 μs   | ALLOWED  0.467 μs  
+2    | Unassigned doctor attempts acces | ALLOWED  0.308 μs   | DENIED   1.201 μs   | DENIED   0.415 μs  
+3    | Assigned nurse reads patient rec | ALLOWED  0.309 μs   | ALLOWED  1.202 μs   | ALLOWED  0.467 μs  
+4    | Nurse attempts to update patient | DENIED   0.304 μs   | DENIED   0.851 μs   | DENIED   0.289 μs  
+5    | Patient reads own healthcare rec | ALLOWED  0.348 μs   | ALLOWED  0.953 μs   | ALLOWED  0.353 μs  
+6    | Patient attempts cross-patient a | DENIED   0.347 μs   | DENIED   0.947 μs   | DENIED   0.373 μs  
+7    | User has insufficient security c | N/A      N/A        | DENIED   0.699 μs   | N/A      N/A       
+8    | Administrator access without aud | ALLOWED  0.314 μs   | DENIED   0.892 μs   | DENIED   0.288 μs  
+---------------------------------------------------------------------------------------------------------
+
+==================================================
+AVERAGE EXECUTION LATENCY (PER DECISION)
+==================================================
+  RBAC  : 0.320 μs  (0.00032 ms)
+  ABAC  : 0.992 μs  (0.00099 ms)
+  ReBAC : 0.379 μs  (0.00038 ms)
+==================================================
+
+[SUCCESS] Empirical evaluation results successfully exported to:
+  -> /Users/nikhilkumars/Desktop/Sreelakshmi/Project/healthcare-cloud-security/evaluation/evaluation_results.csv
+========== BENCHMARK RUN 5 ==========
+================================================================================
+MSc Cyber Security: Access Controls for Cloud Data - Comparative Evaluation
+Comparing: RBAC (Role-Based), ABAC (Attribute-Based), ReBAC (Relationship-Based)
+Timing Benchmarks: 10,000 iterations (with 500 warm-up cycles)
+================================================================================
+
+Executing Scenarios and Measuring Real Latency...
+
+---------------------------------------------------------------------------------------------------------
+ID   | Scenario Description             | RBAC     Latency    | ABAC     Latency    | ReBAC    Latency   
+---------------------------------------------------------------------------------------------------------
+1    | Assigned doctor reads patient re | ALLOWED  0.324 μs   | ALLOWED  1.211 μs   | ALLOWED  0.471 μs  
+2    | Unassigned doctor attempts acces | ALLOWED  0.31 μs    | DENIED   1.215 μs   | DENIED   0.414 μs  
+3    | Assigned nurse reads patient rec | ALLOWED  0.313 μs   | ALLOWED  1.212 μs   | ALLOWED  0.457 μs  
+4    | Nurse attempts to update patient | DENIED   0.304 μs   | DENIED   0.863 μs   | DENIED   0.294 μs  
+5    | Patient reads own healthcare rec | ALLOWED  0.349 μs   | ALLOWED  0.969 μs   | ALLOWED  0.354 μs  
+6    | Patient attempts cross-patient a | DENIED   0.35 μs    | DENIED   0.964 μs   | DENIED   0.35 μs   
+7    | User has insufficient security c | N/A      N/A        | DENIED   0.688 μs   | N/A      N/A       
+8    | Administrator access without aud | ALLOWED  0.313 μs   | DENIED   0.883 μs   | DENIED   0.293 μs  
+---------------------------------------------------------------------------------------------------------
+
+==================================================
+AVERAGE EXECUTION LATENCY (PER DECISION)
+==================================================
+  RBAC  : 0.323 μs  (0.00032 ms)
+  ABAC  : 1.001 μs  (0.00100 ms)
+  ReBAC : 0.376 μs  (0.00038 ms)
+==================================================
+
+[SUCCESS] Empirical evaluation results successfully exported to:
+  -> /Users/nikhilkumars/Desktop/Sreelakshmi/Project/healthcare-cloud-security/evaluation/evaluation_results.csv
