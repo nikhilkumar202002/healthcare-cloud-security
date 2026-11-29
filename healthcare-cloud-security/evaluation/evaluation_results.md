@@ -119,51 +119,62 @@ These results demonstrate that, under the policies implemented and scenarios tes
 
 ## 8. Flexibility Comparison
 
-- **RBAC (Low Flexibility):** Adding granular rules (such as distinguishing cardiology doctors from pediatric doctors) requires creating new roles (`CardiologyDoctor`, `PediatricDoctor`), directly leading to **Role Explosion**.
-- **ABAC (High Flexibility):** Highly expressive. Contextual conditions such as emergency override, shifts (08:00–18:00), location, and purpose of access (`treatment` vs `audit`) can be added without altering the fundamental user role.
-- **ReBAC (Moderate to High Flexibility):** Highly dynamic for collaborative, team-based access. Reassigning a patient to a new doctor or adding consulting nurses is accomplished by simply creating a new graph relationship, requiring zero policy alterations.
+- **RBAC (Limited Flexibility):** RBAC provides a straightforward way to assign permissions according to user roles. However, the current implementation does not distinguish between assigned and unassigned patients for doctors. More specialised roles could be introduced to represent different responsibilities, although this may increase role-management complexity.
 
----
+- **ABAC (High Flexibility):** The implemented ABAC model evaluates multiple attributes, including user role, department, patient assignment, security clearance, record sensitivity, access time and declared purpose. These conditions allow more detailed access decisions without requiring a separate role for every situation. Additional conditions, such as emergency access or location restrictions, could be explored in future development.
+
+- **ReBAC (Relationship-Based Flexibility):** The implemented ReBAC model grants access according to relationships between users and patients. Doctor and nurse assignments are represented using relationship lists. Changes to these relationships can alter access decisions without changing the main authorisation rules. More complex relationship structures and graph-based infrastructure could be investigated in future work.
 
 ## 9. Complexity Comparison
 
-- **RBAC (Low Complexity):** Straightforward to implement and audit. Roles and permissions can be audited using a simple 2D matrix. However, managing hundreds of specialized roles in a large hospital becomes unsustainable.
-- **ABAC (High Complexity):** High implementation and governance complexity. Attribute stores must remain synchronized across identity providers (IdP) and electronic health record (EHR) systems. Policy rule conflicts and auditing boolean policy combinations can become difficult to debug.
-- **ReBAC (Moderate Complexity):** Conceptual modeling requires representing relationships as directed graph edges. Simple relationship lookups are easy to manage; however, hierarchical graph traversals (e.g. *hospital $\rightarrow$ department $\rightarrow$ unit $\rightarrow$ care team $\rightarrow$ patient*) require specialized graph databases or Zanzibar-like index services (such as OpenFGA or AWS Verified Permissions).
+- **RBAC (Low Implementation Complexity):** RBAC is relatively straightforward to implement because permissions are assigned to predefined roles. The permissions can be represented using a role-permission mapping. However, managing a large number of specialised roles may increase administrative complexity as an organisation grows.
 
----
+- **ABAC (Higher Implementation Complexity):** ABAC requires several attributes and policy conditions to be evaluated for each access request. In this project, these include role, department, patient assignment, clearance, record sensitivity, access time and purpose. Maintaining accurate attributes and consistent policies can become challenging in larger systems.
+
+- **ReBAC (Moderate Implementation Complexity):** ReBAC requires relationships between users and patients to be represented and maintained. The current prototype uses Python dictionaries and lists to store these relationships. This is manageable for a small prototype, but larger systems may require dedicated relationship storage, indexing and more advanced relationship management.
 
 ## 10. Scalability Discussion
 
-- **Local Prototype Scalability:** In our Python prototype, in-memory lookups scale at $O(1)$ for RBAC and ReBAC, and $O(K)$ where $K$ is the number of evaluated attributes for ABAC.
-- **Cloud Scale Challenges:**
-  - **RBAC:** Scales poorly administratively as organizational hierarchy grows.
-  - **ABAC:** Scales well across diverse access conditions, but policy decision points (PDP) can become a computational bottleneck if policies require distributed attribute retrieval from multiple microservices.
-  - **ReBAC:** Scales exceptionally well for decentralized, collaborative cloud applications, but deep relationship graph traversals require optimized caching and indexing infrastructure.
+- **Local Prototype Scalability:** The current implementation uses in-memory Python data structures. RBAC uses dictionary and set lookups, which generally have average O(1) lookup complexity. ReBAC uses dictionaries to locate relationship data and lists to check relationship membership; list membership can take O(n) time as the number of relationships increases. ABAC evaluates multiple policy conditions, and its execution cost depends on the number and type of attributes and checks involved.
 
----
+- **RBAC:** RBAC can be computationally efficient because access decisions are based on role-permission mappings. However, managing many specialised roles and permissions may increase administrative complexity in larger healthcare organisations.
+
+- **ABAC:** ABAC supports detailed access policies, but evaluating multiple attributes may increase processing requirements. In a larger deployment, retrieving attributes from external identity or healthcare systems could also introduce additional overhead.
+
+- **ReBAC:** ReBAC represents user-patient relationships directly. As the number of users, patients and relationships increases, relationship storage and lookup efficiency become important. Larger deployments may benefit from indexed relationship storage, caching or specialised relationship services.
+
+**Evaluation limitation:** This project has not conducted large-scale load testing with millions of users, records or relationships. Therefore, the scalability discussion is based on the implementation structure and theoretical considerations rather than measured large-scale performance.
 
 ## 11. Limitations
 
-1. **Local Prototype Timing vs Cloud Latency:** All benchmarks were measured on a local macOS environment using in-memory synthetic Python data structures. Real-world cloud deployments incur network latency, database query overhead (e.g., Amazon DynamoDB, AWS IAM, AWS S3), and authentication validation (e.g., OAuth2/OIDC JWT tokens).
-2. **Synthetic Data Scope:** The prototype utilizes a controlled dataset of synthetic users and records. Production EHR systems contain millions of historical records and complex delegation trees.
-3. **No Active Cloud Infrastructure:** AWS integration (S3 bucket policies, IAM role assumptions, boto3 API calls) has not yet been executed and forms the planned subsequent stage of the research project.
+1. **Local Prototype and Performance Measurements:** All benchmarks were conducted on a local macOS environment using Python and in-memory synthetic data. The measurements represent local policy evaluation time only. They do not include cloud network communication, database operations or external authentication services.
 
----
+2. **Synthetic Data Scope:** The prototype uses a limited set of synthetic users, relationships and healthcare records. It does not represent the scale or complexity of a production Electronic Health Record (EHR) system.
+
+3. **No Active Cloud Deployment:** AWS integration has not yet been implemented or tested. Services and technologies such as Amazon S3, AWS IAM, DynamoDB and boto3 are part of the proposed future cloud implementation.
+
+4. **Limited Scalability Testing:** The evaluation uses eight access-control scenarios and does not include large-scale load testing with increasing numbers of users, records or relationships.
+
+5. **Prototype Authentication:** The implementation focuses on authorisation decisions using predefined test users. It does not provide a complete production authentication system using mechanisms such as OAuth 2.0 or OpenID Connect.
 
 ## 12. Conclusion
 
-This comparative evaluation produces concrete empirical evidence addressing the core research questions:
+This comparative evaluation examined the implementation and performance of RBAC, ABAC and ReBAC using a local Python healthcare access-control prototype. The results provide evidence from the eight implemented test scenarios.
 
 1. **Answering RQ1 (Implementation):**
-   - RBAC is suitable for baseline, administrative boundaries where coarse-grained permissions suffice.
-   - ABAC provides the necessary contextual expressiveness required for healthcare compliance (enforcing data sensitivity, access hours, and clinical purpose).
-   - ReBAC delivers direct, natural modeling of clinical care-team relationships, eliminating BOLA vulnerabilities without role explosion.
+   - RBAC provides a simple approach to managing permissions through predefined user roles. However, the current implementation does not enforce doctor-patient assignment.
+   - ABAC evaluates multiple attributes, including department, patient assignment, security clearance, record sensitivity, access time and declared purpose.
+   - ReBAC uses explicit relationships between healthcare users and patients to determine whether access is authorised.
 
-2. **Answering RQ2 (Optimal Balance):**
-   - **No single model is universally superior in isolation.**
-   - While **RBAC** is computationally fastest (0.345 $\mu\text{s}$), it fails to prevent unauthorized cross-patient staff access.
-   - **ABAC** provides the most rigorous security and context governance, but incurs the highest computational latency (1.015 $\mu\text{s}$) and administrative overhead.
-   - **ReBAC** strikes an outstanding balance between execution speed (0.379 $\mu\text{s}$) and relationship-targeted access enforcement.
-   - **Recommendation for Cloud Healthcare:** A **hybrid access control architecture**—combining ReBAC for relationship-driven patient-caregiver authorization with ABAC for environmental context (time, purpose) and sensitivity classification—represents the most effective security posture for cloud-hosted healthcare systems.
+2. **Answering RQ2 (Comparative Evaluation):**
+   - No single access-control model is superior in every evaluation category.
+   - RBAC achieved the lowest five-run average latency of 0.3196 μs, but allowed the unassigned doctor access in Scenario 2.
+   - ABAC achieved a five-run average latency of 0.9900 μs and demonstrated fine-grained attribute-based access decisions in the tested scenarios.
+   - ReBAC achieved a five-run average latency of 0.3758 μs and denied access when the required doctor-patient relationship was absent.
+
+3. **Overall Recommendation:**
+   - A hybrid approach combining ReBAC and ABAC could be explored for healthcare cloud systems. ReBAC could manage patient-care-team relationships, while ABAC could evaluate contextual conditions such as access purpose, time and data sensitivity.
+   - This is a proposed architectural recommendation. It has not yet been implemented or evaluated as a combined model in the current prototype.
+
+The findings are limited to the implemented Python prototype, synthetic test data and local benchmark environment. Future work can extend the project towards private AWS S3 storage, cloud-based identity and permission management, and larger-scale performance testing.
 
