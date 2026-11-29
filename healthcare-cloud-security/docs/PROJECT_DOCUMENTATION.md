@@ -335,10 +335,20 @@ The automated test suite consists of **86 tests** passing in `0.03s`, verified i
 
 ## 8. Empirical Comparative Evaluation & Benchmarks
 
-The comparative evaluation was conducted using `evaluation/compare_models.py`, executing **10,000 iterations** per scenario following **500 warm-up cycles** with Python's monotonic `time.perf_counter()` clock.
+The comparative evaluation was conducted using `evaluation/compare_models.py`. Each test scenario was executed for **10,000 iterations** following **500 warm-up cycles** performed prior to measurement, using Python's high-resolution monotonic timer `time.perf_counter()`.
 
-### 8.1 Latest Individual Scenario Evaluation Table (Sixth Run)
-The table below presents the actual measurements recorded during the latest individual scenario evaluation (exported to `evaluation/evaluation_results.csv`):
+All measurements reported in this section represent local, in-memory Python execution times on a single workstation. They do not represent AWS or cloud deployment performance, which was not measured in this stage and would require separate cloud-based testing.
+
+### 8.1 Methodological Distinction: Scenario Evaluation vs. Five-Run Averages
+To ensure scientific rigor, this evaluation distinguishes between two complementary sets of measurements:
+1. **Latest Individual Scenario Evaluation (Sixth Execution):** Captures individual authorization decision outcomes and specific per-scenario execution latencies from a single benchmark execution (recorded in `evaluation/evaluation_results.csv`).
+2. **Five-Run Benchmark Averages:** Measures overall model decision latency across five independent, repeated benchmark executions of 10,000 iterations each (recorded in `evaluation/benchmark_runs.txt`), allowing performance variation across runs to be observed.
+
+---
+
+### 8.2 Latest Individual Scenario Evaluation Table (Sixth Run)
+
+The table below presents the verified decisions and latency measurements recorded during the latest individual scenario run:
 
 | Scenario Description | RBAC Decision | RBAC Latency ($\mu\text{s}$) | ABAC Decision | ABAC Latency ($\mu\text{s}$) | ReBAC Decision | ReBAC Latency ($\mu\text{s}$) |
 |:---|:---:|---:|:---:|---:|:---:|---:|
@@ -351,14 +361,24 @@ The table below presents the actual measurements recorded during the latest indi
 | **7. Insufficient security clearance** | N/A | N/A | DENIED | 0.662 | N/A | N/A |
 | **8. Administrator without audit purpose** | ALLOWED | 0.312 | DENIED | 0.865 | DENIED | 0.281 |
 
-*Note: The individual scenario measurements above derive from a separate sixth execution of `evaluation/compare_models.py`. They represent scenario-specific measurements and should not be confused with the multi-run benchmark averages below.*
+*Table 8.1: Scenario-specific evaluation decisions and execution latency in microseconds ($\mu\text{s}$) from `evaluation/evaluation_results.csv`.*
 
-### 8.2 Five-Run Benchmark Averages
-To reduce timing noise, five repeated benchmark runs were conducted and logged in `evaluation/benchmark_runs.txt`. The computed average decision latencies across all five runs are:
+---
 
-- **RBAC:** **0.3196 $\mu\text{s}$** ($0.00032\text{ ms}$)
-- **ReBAC:** **0.3758 $\mu\text{s}$** ($0.00038\text{ ms}$)
-- **ABAC:** **0.9900 $\mu\text{s}$** ($0.00099\text{ ms}$)
+### 8.3 Five-Run Benchmark Results & Averages
+
+To evaluate overall baseline computational performance across repeated executions, five separate benchmark runs were conducted and logged in `evaluation/benchmark_runs.txt`:
+
+| Benchmark Execution | RBAC Average Latency ($\mu\text{s}$) | ABAC Average Latency ($\mu\text{s}$) | ReBAC Average Latency ($\mu\text{s}$) |
+|:---|:---:|:---:|:---:|
+| **Run 1** | 0.316 | 0.992 | 0.376 |
+| **Run 2** | 0.320 | 0.977 | 0.374 |
+| **Run 3** | 0.319 | 0.988 | 0.374 |
+| **Run 4** | 0.320 | 0.992 | 0.379 |
+| **Run 5** | 0.323 | 1.001 | 0.376 |
+| **Five-Run Mean Average** | **0.3196 $\mu\text{s}$** ($0.00032\text{ ms}$) | **0.9900 $\mu\text{s}$** ($0.00099\text{ ms}$) | **0.3758 $\mu\text{s}$** ($0.00038\text{ ms}$) |
+
+*Table 8.2: Multi-run benchmark results across five repeated runs from `evaluation/benchmark_runs.txt`.*
 
 ```
 Five-Run Average Latency Comparison:
@@ -369,19 +389,88 @@ ABAC  [████████████████████████�
 
 ---
 
+### 8.4 Technical Interpretation of Decisions and Performance
+
+#### 1. Role-Based Access Control (RBAC) Interpretation
+- **Performance Characteristics:** RBAC achieved the lowest five-run average latency (**0.3196 $\mu\text{s}$**). In `src/access_control.py`, `ROLE_PERMISSIONS` maps role names to sets of permitted actions. Authorization is evaluated via an average-case $O(1)$ dictionary lookup to retrieve the role's allowed actions, followed by an average-case $O(1)$ set membership check (`action in allowed_actions`).
+- **Policy Enforcement Strengths:** RBAC successfully enforces patient ownership checks in Scenario 5 (Alice reads her own record: `ALLOWED`) and Scenario 6 (Alice attempts to read Bob's record: `DENIED`). It also enforces least privilege for nurses in Scenario 4 (Nurse cannot update: `DENIED`).
+- **Demonstrated Policy Limitations:**
+  - **Scenario 2 (Unassigned Doctor Access):** RBAC allows `doctor_001` to read `record_002` (belonging to unassigned `patient_002`). Because traditional RBAC only checks whether the user possesses the `doctor` role, it grants broad, hospital-wide read permissions and does not evaluate patient-specific clinical assignment.
+  - **Scenario 8 (Blanket Administrator Access):** RBAC grants administrators unconditional read access, as the role permissions do not check the declared context or purpose of access.
+
+#### 2. Attribute-Based Access Control (ABAC) Interpretation
+- **Performance Characteristics:** ABAC exhibited the highest five-run average latency (**0.9900 $\mu\text{s}$**), running approximately 3.10 times slower than RBAC. This overhead is consistent with the additional policy-condition checks performed by ABAC, which sequentially evaluates:
+  1. Parsing and validating time strings against the permitted 08:00–18:00 window.
+  2. Comparing numeric user clearance levels against record sensitivity levels.
+  3. Validating clinical department string equality.
+  4. Performing linear membership checks over assigned patient ID lists.
+  5. Enforcing access purpose string validation (`treatment` vs `audit`).
+- **Policy Enforcement Strengths:** ABAC addresses the specific limitations demonstrated by RBAC in the tested scenarios. It denied unassigned doctor access in Scenario 2, enforced sensitivity clearance in Scenario 7 (`DENIED` because Clearance 2 < Sensitivity 3), and enforced purpose-based administrative restrictions in Scenario 8 (`DENIED` because the administrator declared `treatment` rather than `audit`).
+
+#### 3. Relationship-Based Access Control (ReBAC) Interpretation
+- **Performance Characteristics:** ReBAC achieved near-RBAC execution speed (**0.3758 $\mu\text{s}$** five-run average), adding only **0.0562 $\mu\text{s}$** of latency over RBAC.
+- **Data Structure Implementation:** In this prototype, relationships are stored in in-memory Python dictionaries and lists (`SYNTHETIC_RELATIONSHIPS`). Accessing the patient's relationship record is an average-case $O(1)$ dictionary lookup, while verifying whether a practitioner is assigned (`doctor_id in doctor_ids`) is an $O(N)$ linear list membership check, where $N$ is the number of practitioners assigned to that patient.
+- **Policy Enforcement Strengths:** In the tested scenarios, ReBAC denied the unassigned doctor access attempt in Scenario 2 (`DENIED`) by verifying direct clinical relationship edges. It also restricted nurses to read-only access within their assigned care teams in Scenario 4 (`DENIED`).
+- **Model Boundaries & Divergent Rationale:**
+  - **Scenario 7 (N/A):** ReBAC does not model clearance levels or data sensitivity; hence Scenario 7 is not applicable.
+  - **Scenario 8 (Differing Denial Rationale):** While ABAC denied Scenario 8 because the administrator declared an unauthorized purpose, ReBAC denied it because the administrator possesses no clinical care-team relationship with the patient, triggering default-deny (fail-closed) behavior.
+
+---
+
+### 8.5 Local Prototype Testing Disclaimer
+All latency measurements reported above were collected in a controlled, local Python 3.15 environment using in-memory data structures. They isolate internal algorithmic decision speed within the prototype. Actual cloud performance (such as deploying with AWS S3 private storage and IAM authorization) was not measured in this stage and would require separate testing to assess the impact of network transit, authentication mechanisms, and cloud service latency.
+
+---
+
 ## 9. Comprehensive Comparison Matrix
 
-| Evaluation Dimension | RBAC (`access_control.py`) | ABAC (`abac.py`) | ReBAC (`rebac.py`) |
+| Evaluation Dimension | RBAC (`src/access_control.py`) | ABAC (`src/abac.py`) | ReBAC (`src/rebac.py`) |
 | :--- | :--- | :--- | :--- |
-| **Authorization Basis** | Static user roles and permissions with patient ownership checks. | Multi-attribute policies (user, resource, action, environment). | Clinical care-team relationships stored in Python dictionaries/lists. |
-| **Clinical Granularity** | Coarse-grained: doctors possess hospital-wide read access (Scenario 2 limitation). | Fine-grained: verifies department, patient assignment, and clearance. | Targeted: restricted strictly to assigned care-team members. |
-| **BOLA / IDOR Defense** | Enforces patient ownership, but does not check doctor assignment. | High: verifies patient assignment and department matching. | High: verifies explicit relationship edges between practitioner and patient. |
-| **Contextual Awareness** | None: ignores time of day and declared access purpose. | High: enforces permitted hours (08:00–18:00) and purpose (`treatment`/`audit`). | None: evaluates relationship existence rather than environmental context. |
-| **Data Sensitivity** | Not evaluated: all records are treated uniformly. | High: compares user clearance against record sensitivity (Levels 1–4). | Not evaluated: models care relationships rather than clearance levels. |
-| **Administrative Flexibility** | Low: accommodating clinical specialities leads to role explosion. | High: access rules can be refined by adding attributes without altering roles. | High: clinical reassignments require updating relationship lists only. |
-| **Implementation Complexity** | Low: role-to-permission dictionary lookup table. | Higher: multi-attribute parsing, validation logic, and policy coordination. | Moderate: relationship lists and dictionaries; requires relationship tracking. |
-| **Performance Overhead** | Lowest (0.3196 $\mu\text{s}$ 5-run average). | Highest (0.9900 $\mu\text{s}$ 5-run average; ~3.1x slower than RBAC). | Near-RBAC (0.3758 $\mu\text{s}$ 5-run average; just 0.0562 $\mu\text{s}$ over RBAC). |
-| **Algorithmic Lookup Scaling** | In-memory dictionary/set lookup: average $O(1)$. | Multiple policy condition checks: $O(K)$ where $K$ is predicate count. | Dictionary lookup: $O(1)$; list membership check: $O(N)$ where $N$ is list length. |
+| **Authorization Basis** | Role-to-permission mapping with patient ownership verification for patient accounts. | Multi-attribute policy evaluation across user, resource, action, and environment attributes. | Direct clinical care-team relationships stored in in-memory Python dictionaries and lists. |
+| **Evaluated Attributes / Criteria** | • User role (`doctor`, `nurse`, `admin`, `patient`)<br>• Permitted actions per role<br>• Patient ownership (`patient_id == owner_patient_id`) | • **User:** `role`, `department`, `assigned_patient_ids`, `clearance_level` (1–4)<br>• **Resource:** `patient_id`, `department`, `sensitivity_level` (1–4)<br>• **Action:** `read`, `update`<br>• **Environment:** `access_time` (08:00–18:00), `purpose` (`treatment`, `audit`) | • User role and identity<br>• Doctor assignment (`doctor_ids` list)<br>• Nurse care-team membership (`nurse_ids` list)<br>• Patient self-ownership (`patient_id`) |
+| **Clinical Access Scope** | Evaluates role permissions (`ROLE_PERMISSIONS`) and patient ownership for patient accounts (`user["patient_id"] == record["owner_patient_id"]`). It does not verify doctor-patient clinical assignment, allowing any doctor to read or update any existing patient record in the tested scenarios. | Evaluates permitted operational actions and security clearance level across all requests. For clinical roles (`doctor` and `nurse`), it enforces matching department and verified patient assignment in `assigned_patient_ids`; for patient accounts, it verifies self-ownership; for administrator accounts, it restricts access to audit purposes. | Evaluates direct practitioner assignment in patient relationship lists; access is limited to assigned doctors and care-team nurses. |
+| **Staff Assignment Verification** | **Not evaluated:** Verifies patient ownership for patient roles, but does not evaluate whether a clinical practitioner is assigned to the requested patient record (permits unassigned doctor access in Scenario 2). | **Enforced:** Verifies that the target patient ID is present in the practitioner's `assigned_patient_ids` list. | **Enforced:** Verifies that the practitioner ID is present in the patient's `doctor_ids` or `nurse_ids` relationship list. |
+| **Operational Action Controls** | Doctors: `read`, `update`<br>Nurses: `read`<br>Admins: `read`, `upload`, `delete`<br>Patients: `read` (own records only) | Doctors: `read`, `update`<br>Nurses: `read` only<br>Admins: `read` only (`audit` purpose)<br>Patients: `read` only (own records) | Doctors: `read`, `update` (if assigned)<br>Nurses: `read` only (update denied even if in care team)<br>Patients: `read` only (own records) |
+| **Contextual & Environmental Awareness** | **Not evaluated:** Does not evaluate environmental context; decisions depend solely on role permissions and patient ownership. | **Enforced:** Restricts access to permitted working hours (08:00–18:00) and verifies declared access purpose (`treatment` vs `audit`). | **Not evaluated:** Does not evaluate environmental context; decisions depend on care-team relationship mappings. |
+| **Data Sensitivity & Clearance** | **Not evaluated:** Does not evaluate user security clearance or record sensitivity levels; access decisions depend on role permissions and patient ownership. | **Enforced:** Compares user clearance level against record sensitivity (Levels 1–4; requires clearance $\ge$ sensitivity). | **Not evaluated:** Does not evaluate user security clearance or record sensitivity levels; access decisions depend on care-team relationship mappings. |
+| **Administrative Management** | Requires creating new role definitions when specialized permissions are needed; role counts grow if distinct clinical subspecialties or teams require differentiated access. | Allows refining access decisions by modifying attribute rules or values without introducing new role identifiers. | Requires updating patient-practitioner entries within the relationship store when clinical assignments change. |
+| **Underlying Data Structures** | In-memory Python dictionaries (`TEST_USERS`, `SYNTHETIC_RECORDS`) and sets (`ROLE_PERMISSIONS`). | In-memory Python dictionaries with helper functions for attribute extraction, time parsing, and level mapping. | In-memory Python dictionaries and nested lists (`SYNTHETIC_RELATIONSHIPS`). **Not a graph database.** |
+| **Algorithmic Complexity (Theoretical)** | Average-case $O(1)$ dictionary lookup and average-case $O(1)$ set membership check. | Simplified theoretical model: $O(K)$, where $K$ represents the number of policy conditions evaluated across user, resource, action, and environmental attributes (not an empirical benchmark). | Average-case $O(1)$ dictionary lookup for patient relationship mapping, and linear $O(N)$ scan to verify practitioner presence, where $N$ is the number of entries scanned in the relevant practitioner relationship list. |
+| **Benchmarked Latency (Five-Run Averages)** | **0.3196 $\mu\text{s}$** (Lowest measured decision latency across five benchmark runs). | **0.9900 $\mu\text{s}$** (Higher measured decision latency across five benchmark runs; ~3.10x slower than RBAC). | **0.3758 $\mu\text{s}$** (Second lowest measured decision latency across five benchmark runs; only 0.0562 $\mu\text{s}$ over RBAC). |
+| **Scenario 7 Handling (Clearance Check)** | **N/A:** Model does not incorporate clearance or sensitivity attributes. | **DENIED (0.662 $\mu\text{s}$ in sixth evaluation run):** Clearance Level 2 is lower than Record Sensitivity Level 3. | **N/A:** Model does not incorporate clearance or sensitivity attributes. |
+| **Scenario 8 Handling (Admin Access)** | **ALLOWED (0.312 $\mu\text{s}$ in sixth evaluation run):** Admin role includes read permission in `ROLE_PERMISSIONS`; declared purpose is not evaluated. | **DENIED (0.865 $\mu\text{s}$ in sixth evaluation run):** Access was denied because the administrator declared `purpose="treatment"`, violating the policy requirement that administrator access is permitted only for `purpose="audit"`. | **DENIED (0.281 $\mu\text{s}$ in sixth evaluation run):** In the tested scenario, access was denied because the administrator identifier (`admin_001`) was not present in the patient's care-team relationship lists (`doctor_ids` or `nurse_ids`). |
+
+### 9.1 Comparative Analysis & Architectural Trade-offs
+
+The empirical evaluation and implementation analysis reveal distinct trade-offs across the three models:
+
+1. **Role-Based Access Control (RBAC):**
+   - **Characteristics:** Achieved the lowest measured five-run average latency ($0.3196\text{ }\mu\text{s}$) with minimal implementation complexity via dictionary lookups and set operations.
+   - **Trade-offs:** RBAC checks role permissions and patient ownership for patient accounts, but does not verify doctor-patient clinical assignment. Consequently, any registered doctor can read or update any existing patient record in the tested scenarios. Managing fine-grained clinical relationships solely through roles requires creating specialized roles, which increases administrative overhead.
+
+2. **Attribute-Based Access Control (ABAC):**
+   - **Characteristics:** In this particular prototype, ABAC evaluates the widest range of attributes, checking user department, clinical assignment, clearance level, record sensitivity, permitted hours (08:00–18:00), and declared access purpose (`treatment` vs `audit`).
+   - **Trade-offs:** Measured the highest five-run average latency ($0.9900\text{ }\mu\text{s}$; ~3.10x the RBAC average). This higher measured latency is consistent with evaluating multiple policy conditions (attribute extraction, time parsing, clearance comparison, department check, assignment verification, and purpose validation). In a theoretical model, evaluation complexity can be represented as $O(K)$, where $K$ is the number of policy conditions evaluated.
+
+3. **Relationship-Based Access Control (ReBAC):**
+   - **Characteristics:** Scopes access directly to assigned doctors (read/update) and care-team nurses (restricted strictly to read-only). Denied unassigned practitioner access in the tested scenarios while maintaining decision latency close to RBAC ($0.3758\text{ }\mu\text{s}$ five-run average; only $+0.0562\text{ }\mu\text{s}$ over RBAC).
+   - **Trade-offs:** In the tested scenarios, practitioner assignment checks require a linear $O(N)$ scan over assigned practitioner lists, where $N$ is the number of entries scanned in the relevant relationship list. In this prototype, ReBAC does not evaluate environmental attributes (such as shift hours or declared purpose) or data clearance levels. Furthermore, in Scenario 8, admin access was denied specifically because the administrator identifier was not present in the patient's care-team relationship lists, rather than through an administrative role policy.
+
+### 9.2 Distinction Between Implemented Features and Proposed Future Improvements
+
+To maintain rigorous academic integrity, this evaluation clearly distinguishes between mechanisms verified in the prototype and conceptual extensions proposed for future research:
+
+- **Implemented Prototype Mechanisms (Verified):**
+  - In-memory Python 3.15 implementations (`access_control.py`, `abac.py`, `rebac.py`).
+  - Access decisions evaluated using in-memory Python dictionaries, lists, and sets.
+  - Automated verification via 86 pytest unit and integration tests across 5 test suites.
+  - Empirical benchmarking across 8 healthcare access scenarios (10,000 iterations and 500 warm-up cycles per scenario across 5 repeated benchmark runs).
+- **Proposed Future Improvements (Not Implemented in Prototype):**
+  - **Graph Database Storage:** Deploying dedicated graph databases (such as Neo4j or Amazon Neptune) or Zanzibar-style relationship engines for large-scale ReBAC relationship traversal.
+  - **Distributed Policy Decision Points (PDP/PEP):** Decoupling policy evaluation into dedicated cloud authorization services or XACML/ALFA engines.
+  - **Cryptographic Identity Management:** Enforcing identity authentication via OpenID Connect (OIDC) or OAuth 2.0 JSON Web Tokens (JWT) rather than trusted user lookup dictionaries.
+  - **Cloud Infrastructure Integration:** Storing encrypted healthcare records in private AWS S3 buckets with AWS IAM policy enforcement and Python `boto3` integration.
+  - **Hybrid ReBAC + ABAC Architecture:** Combining ReBAC care-team assignment verification as a primary gate with ABAC contextual and sensitivity governance.
 
 ---
 
