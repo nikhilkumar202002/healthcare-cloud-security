@@ -476,28 +476,110 @@ To maintain rigorous academic integrity, this evaluation clearly distinguishes b
 
 ## 10. Academic Dissertation Integration (Answering RQ1 & RQ2)
 
-### Answering Research Question 1 (Implementation):
-*How can RBAC, ABAC and ReBAC be implemented to ensure secure and authorised access to sensitive healthcare data in a cloud environment?*
+This section synthesizes the experimental findings and implementation analysis to address the two primary Research Questions framing this dissertation.
 
-The implementation evidence demonstrates that:
-1. **RBAC** provides a simple, computationally efficient baseline mechanism ($0.3196\text{ }\mu\text{s}$ average latency). However, role-based authorization alone is insufficient for clinical staff because it does not distinguish between assigned and unassigned patients, permitting unassigned doctor access in Scenario 2.
-2. **ABAC** successfully implements multi-attribute Policy Decision Points ($0.9900\text{ }\mu\text{s}$ average latency), enforcing regulatory principles such as "minimum necessary" access by validating data sensitivity, access hours, and declared purpose.
-3. **ReBAC** naturally captures collaborative clinical workflows ($0.3758\text{ }\mu\text{s}$ average latency), enforcing care-team boundaries to eliminate unassigned staff access without causing role explosion.
+---
 
-### Answering Research Question 2 (Comparative Balance):
-*Which of the three access-control models provides the best balance of security, flexibility, complexity, and performance for protecting healthcare data in the cloud?*
+### 10.1 Answering Research Question 1 (Implementation)
+> **RQ1:** *How can RBAC, ABAC and ReBAC be implemented to ensure secure and authorised access to sensitive healthcare data in a cloud environment?*
 
-No single access-control model is optimal in isolation:
-- **RBAC** offers superior performance and simplicity, but lacks clinical assignment granularity.
-- **ABAC** offers superior policy expressiveness and context governance, but incurs higher computational latency and policy management complexity.
-- **ReBAC** strikes an effective operational balance between low decision latency and precise entity-to-entity relationship scoping.
+In this research phase, the three access-control models were implemented, tested, and verified at the logical and algorithmic decision layer within a local Python 3.15 prototype, using synthetic patient records and FHIR XML resources:
 
-### Proposed Future Improvement: Hybrid Architecture
-As a conceptual recommendation for cloud healthcare architectures, organizations could explore a **Hybrid ABAC and ReBAC Model**:
-- **Primary Authorization Gate (ReBAC):** Evaluates care-team relationships to verify that the practitioner is assigned to the patient.
-- **Contextual Governance Layer (ABAC):** Evaluates environmental attributes (permitted shift hours, declared access purpose) and security clearance levels.
+1. **Role-Based Access Control (RBAC):**
+   - **Implementation Mechanism:** Implemented in `src/access_control.py` using dictionary lookups (`TEST_USERS`) and set-based permission mapping (`ROLE_PERMISSIONS`), augmented with patient record ownership verification (`user["patient_id"] == record["owner_patient_id"]`) for patient roles.
+   - **Implementation Findings:** RBAC provides a computationally straightforward baseline mechanism with the lowest measured decision latency in this prototype. However, role-based authorization alone does not evaluate doctor-patient clinical assignments, permitting unassigned doctors to access patient records in the tested scenarios (Scenario 2).
 
-*Note: This hybrid model is a proposed architectural recommendation arising from this evaluation; it has not been implemented or evaluated in the current prototype.*
+2. **Attribute-Based Access Control (ABAC):**
+   - **Implementation Mechanism:** Implemented in `src/abac.py` as an in-memory policy-evaluation function that evaluates four attribute dimensions: user attributes (`role`, `department`, `assigned_patient_ids`, `clearance_level`), resource attributes (`patient_id`, `department`, `sensitivity_level`), action (`read`, `update`), and environmental attributes (`access_time`, `purpose`).
+   - **Implementation Findings:** In the tested scenarios, ABAC denied all requests that violated its defined policy rules. It demonstrated the concept of least privilege in synthetic scenarios by restricting nurses to read-only access, limiting administrators to read-only access for audit purposes when clearance and time conditions are met, and restricting clinicians to assigned patients in matching departments during permitted working hours (08:00–18:00). Its higher measured decision latency is consistent with evaluating multiple policy conditions.
+
+3. **Relationship-Based Access Control (ReBAC):**
+   - **Implementation Mechanism:** Implemented in `src/rebac.py` using in-memory Python dictionaries and nested lists (`SYNTHETIC_RELATIONSHIPS`) to map patient care teams (`doctor_ids` and `nurse_ids`).
+   - **Implementation Findings:** Under the relationship rules implemented in this prototype, ReBAC restricted access strictly to assigned doctors and care-team nurses, denying unassigned practitioner access in the tested scenarios without requiring specialized clinical sub-roles. Practitioner verification in this prototype involves a linear scan ($O(N)$) over the entries in the patient's assigned care-team list.
+
+*Local Prototype vs Cloud Implementation Note:* These implementations establish and verify the core authorization logic in a controlled, local Python environment. In subsequent project phases (Phases 6–8), this access-control logic is planned for integration with private cloud storage (AWS S3) and cloud identity and access management policies (AWS IAM).
+
+---
+
+### 10.2 Answering Research Question 2 (Comparative Balance)
+> **RQ2:** *Which of the three access-control models provides the best balance of security, flexibility, complexity, and performance for protecting healthcare data in the cloud?*
+
+The comparative evaluation demonstrates that **no single access-control model is optimal across all evaluation criteria in isolation**. Instead, each model reflects distinct operational trade-offs:
+
+- **RBAC** provides the fastest decision speed and simplest code structure, but lacks the granularity needed to enforce clinical practitioner-patient assignments. Introducing specialized roles for every clinical care team would lead to role proliferation.
+- **ABAC** evaluates the broadest range of contextual, environmental, and sensitivity attributes in this prototype, effectively denying unauthorized requests across all tested policy conditions. However, evaluating multiple policy conditions increases decision latency relative to RBAC, and managing multi-attribute policies across an enterprise represents a potential administrative consideration.
+- **ReBAC** enforces direct relationship-scoped access boundaries with low measured decision latency ($0.3758\text{ }\mu\text{s}$ five-run average; only $+0.0562\text{ }\mu\text{s}$ over RBAC) under the specific relationship rules evaluated in this prototype. However, in this prototype, it does not evaluate environmental context (time of day and declared purpose) or data sensitivity levels, and practitioner verification requires scanning the entries in the assigned care-team list ($O(N)$).
+
+---
+
+### 10.3 Proposed Conceptual Improvement: Hybrid ReBAC + ABAC Architecture
+
+To address the individual limitations of each model in cloud healthcare architectures, this evaluation proposes a **Hybrid ReBAC and ABAC Model** as an architectural recommendation for future research:
+
+```text
+Incoming Access Request (User ID, Role, Action, Target Record, Context)
+                           │
+                           ▼
+              ┌─────────────────────────┐
+              │ Path Routing by Role    │
+              └────────────┬────────────┘
+                           │
+         ┌─────────────────┴─────────────────┐
+         ▼                                   ▼
+Clinical & Patient Roles            Administrator Role
+         │                                   │
+         ▼                                   ▼
+┌─────────────────────────────────┐ ┌─────────────────────────────────┐
+│ Tier 1: ReBAC Relationship Gate │ │ Administrative Bypass Gate      │
+│ • Verifies doctor assignment    │ │ (Bypasses clinical care-team    │
+│ • Verifies nurse care team      │ │  relationship checks)           │
+│ • Verifies patient ownership    │ └────────────────┬────────────────┘
+└────────────────┬────────────────┘                  │
+                 │ Relationship Verified             │
+                 └─────────────────┬─────────────────┘
+                                   │
+                                   ▼
+┌─────────────────────────────────────────────────────────────────────┐
+│ Tier 2: ABAC Contextual, Action & Sensitivity Policy Evaluation     │
+│ • Clinicians: Department match, shift hours, purpose='treatment',   │
+│               clearance >= sensitivity                              │
+│ • Nurses: Read-only restriction strictly enforced                   │
+│ • Patients: Read-only personal record access                        │
+│ • Administrators: Read-only action, purpose='audit', working hours, │
+│                   and clearance >= sensitivity strictly enforced    │
+└──────────────────────────────────┬──────────────────────────────────┘
+                                   │ All Policy Conditions Satisfied
+                                   ▼
+                       Grant Access to Cloud Data
+```
+
+### Architectural Operation of the Proposed Hybrid Model
+
+1. **Clinical Staff (Doctors and Nurses):**
+   - **Tier 1 (ReBAC Gate):** Evaluates whether the clinician is actively assigned to the patient. Requests from unassigned staff are denied at this stage.
+   - **Tier 2 (ABAC Layer):** If an active relationship exists, ABAC evaluates environmental and contextual attributes: verifying working hours (08:00–18:00), department matching, declared purpose (`treatment`), and ensuring security clearance satisfies record sensitivity. Nurses are restricted to read-only operations.
+
+2. **Patients (Self-Access):**
+   - **Tier 1 (ReBAC Gate):** Evaluates patient self-ownership by verifying that the requesting user's identity matches the record owner (`user["patient_id"] == record["patient_id"]`), immediately rejecting cross-patient access attempts.
+   - **Tier 2 (ABAC Policy Governance):** In the proposed hybrid pipeline, requests that pass the ReBAC self-ownership gate must subsequently satisfy the full set of ABAC policy conditions modeled in this prototype:
+     - The requested operation is strictly `read` (patients cannot update or delete clinical records).
+     - The access request occurs within permitted hours (08:00–18:00).
+     - The declared purpose of access is valid, specifically `purpose="treatment"`.
+     - The patient's security clearance level satisfies the target record's sensitivity level (`user_clearance >= record_sensitivity`).
+
+     Requests violating any of these conditions would be denied. This multi-layered evaluation is a proposed architectural design for future cloud implementations and has not been combined into an active hybrid pipeline in the current prototype.
+
+3. **Administrators (Audit Access):**
+   - **Architectural Routing:** Administrators do not maintain clinical care-team relationships with patients. In the tested prototype, `src/rebac.py` denied administrative access in Scenario 8 because the administrator was not present in the patient's care-team lists. In contrast, `src/abac.py` evaluated the declared purpose, permitting access for `purpose="audit"` while denying requests declaring `purpose="treatment"`. To accommodate legitimate administrative auditing without granting clinical privileges, the proposed hybrid architecture routes administrative requests through a dedicated administrative gate that bypasses clinical relationship checks.
+   - **Tier 2 (ABAC Policy Governance):** Under this proposed pathway, administrative access is not granted on purpose alone. ABAC policy rules govern administrative actions by strictly requiring that:
+     - The requested operation is strictly `read` (modifications, updates, or deletions are denied).
+     - The declared purpose is strictly `purpose="audit"`.
+     - The access request occurs within permitted working hours (08:00–18:00).
+     - The administrator's security clearance satisfies the target record's sensitivity level.
+     Requests failing any of these conditions are denied.
+   - **Proposed Future Architectural Requirement (Audit Logging):** In a production cloud deployment, audit logging would require a multi-tiered approach: AWS CloudTrail can record configured S3 object-level API activity through S3 data events, while application-level audit logging would need to be implemented within the service to capture specific administrative access requests, authorization decisions, and relevant application context, with logs potentially delivered to Amazon CloudWatch. This audit logging capability is an architectural requirement for future cloud implementation and is not implemented in the current local Python prototype.
+
+*Academic Disclaimer:* This hybrid model is a conceptual architectural recommendation arising from this comparative evaluation. It has not been implemented or evaluated in code within the current prototype and represents proposed future work.
 
 ---
 
